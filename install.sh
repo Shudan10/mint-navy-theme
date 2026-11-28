@@ -187,6 +187,9 @@ gsettings set org.x.apps.portal color-scheme 'prefer-dark' 2>/dev/null || true
 gsettings set org.cinnamon.desktop.background picture-uri "file://$WALL"
 gsettings set org.cinnamon.desktop.background picture-options 'zoom'
 
+# Windows + Shift + S: drag to screenshot part of the screen (Shift + Print Screen still works too).
+gsettings set org.cinnamon.desktop.keybindings.media-keys area-screenshot "['<Shift>Print', '<Shift><Super>s']"
+
 # One bar at the top: Start | weather + clock | caffeine, tray, network, sound, battery
 gsettings set org.cinnamon panels-enabled "['1:0:top']"
 gsettings set org.cinnamon panels-height "['1:$PANEL_HEIGHT']"
