@@ -20,6 +20,7 @@ Run it as your normal user. It asks for your password only if it needs to instal
   - Left: the [Cinnamenu](https://cinnamon-spices.linuxmint.com/applets/view/322) Start menu. It opens with the Super (Windows) key and shows a grid of all applications.
   - Middle: weather and the clock.
   - Right: caffeine (stops the screen sleeping), tray icons, notifications, network, sound and battery.
+- **Hot corners:** move the mouse to the top-left corner to see all workspaces, or the bottom-left corner to see the desktop.
 - **Screenshots:** Windows + Shift + S lets you drag a box to take a screenshot of part of the screen.
 - **Dock:** Plank at the bottom, with an *All Applications* button that opens the Start menu. On the first run it also gets Files, Firefox, Terminal and Trash. After that, the dock is yours and re-running the script won't change its icons.
 

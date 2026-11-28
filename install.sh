@@ -187,6 +187,10 @@ gsettings set org.x.apps.portal color-scheme 'prefer-dark' 2>/dev/null || true
 gsettings set org.cinnamon.desktop.background picture-uri "file://$WALL"
 gsettings set org.cinnamon.desktop.background picture-options 'zoom'
 
+# Hot corners (order: top-left, top-right, bottom-left, bottom-right):
+# top-left shows all workspaces, bottom-left shows the desktop.
+gsettings set org.cinnamon hotcorner-layout "['expo:true:0', 'scale:false:0', 'desktop:true:0', 'desktop:false:0']"
+
 # Windows + Shift + S: drag to screenshot part of the screen (Shift + Print Screen still works too).
 gsettings set org.cinnamon.desktop.keybindings.media-keys area-screenshot "['<Shift>Print', '<Shift><Super>s']"
 
