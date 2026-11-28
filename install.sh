@@ -37,7 +37,7 @@ mkdir -p "$HOME/.themes" "$HOME/.local/share/icons" "$APPLETS" "$SPICES" \
          "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers"
 
 # ---- 1. Packages ------------------------------------------------------------
-PKGS=(papirus-icon-theme plank git curl unzip python3 gtk2-engines-murrine fonts-ubuntu)
+PKGS=(papirus-icon-theme plank git curl unzip python3 sassc gtk2-engines-murrine fonts-ubuntu)
 MISSING=()
 for p in "${PKGS[@]}"; do
   dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "install ok installed" || MISSING+=("$p")
