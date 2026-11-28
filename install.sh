@@ -10,8 +10,8 @@ set -euo pipefail
 
 # ---- Settings you can change ------------------------------------------------
 PANEL_COLOR="#1b2540"     # top bar colour
-PANEL_HEIGHT=45           # top bar height in pixels
-PANEL_AUTOHIDE=true       # hide the top bar until the mouse touches the top edge
+PANEL_HEIGHT=20           # top bar height in pixels (20 is the smallest Cinnamon allows)
+PANEL_AUTOHIDE=false      # true = hide the top bar until the mouse touches the top edge
 DOCK_ICON_SIZE=62
 DOCK_ZOOM=130             # percent
 CLOCK_FORMAT="%b %-d %a  %H:%M"

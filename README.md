@@ -16,7 +16,7 @@ Run it as your normal user. It asks for your password only if it needs to instal
 - **Icons:** Papirus-Dark.
 - **Cursor:** [Fluent](https://github.com/vinceliuice/Fluent-icon-theme), in the Windows 11 style.
 - **Wallpaper:** navy layered waves.
-- **Top bar:** a solid navy bar that hides until the mouse touches the top of the screen.
+- **Top bar:** a slim solid navy bar that always shows.
   - Left: the [Cinnamenu](https://cinnamon-spices.linuxmint.com/applets/view/322) Start menu. It opens with the Super (Windows) key and shows a grid of all applications.
   - Middle: weather and the clock.
   - Right: caffeine (stops the screen sleeping), tray icons, notifications, network, sound and battery.
