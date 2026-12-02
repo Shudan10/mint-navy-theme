@@ -14,7 +14,7 @@ PANEL_HEIGHT=20           # top bar height in pixels (20 is the smallest Cinnamo
 PANEL_AUTOHIDE=false      # true = hide the top bar until the mouse touches the top edge
 DOCK_ICON_SIZE=62
 DOCK_ZOOM=130             # percent
-CLOCK_FORMAT="%b %-d %a  %H:%M"
+CLOCK_FORMAT="%b %-d %a  %-I:%M %p"
 UI_FONT="Ubuntu Bold 10"
 CURSOR_SIZE=40
 RAW="${MINT_NAVY_RAW:-https://raw.githubusercontent.com/Shudan10/mint-navy-theme/main}"
