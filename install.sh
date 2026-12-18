@@ -36,6 +36,18 @@ mkdir -p "$HOME/.themes" "$HOME/.local/share/icons" "$APPLETS" "$SPICES" \
          "$HOME/.local/share/plank/themes" "$HOME/.local/share/backgrounds" \
          "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers"
 
+# Screens: every connected screen gets its own top bar and dock.
+PRIMARY_IDX=0; OTHER_IDX=(); OTHER_NAMES=()
+if [ -n "${DISPLAY:-}" ] && command -v xrandr >/dev/null; then
+  while read -r idx primary name; do
+    if [ "$primary" = 1 ]; then PRIMARY_IDX=$idx; else OTHER_IDX+=("$idx"); OTHER_NAMES+=("$name"); fi
+  done < <(xrandr --listmonitors 2>/dev/null | awk 'NR>1 {i=$1; sub(":","",i); print i, ($2 ~ /\*/ ? 1 : 0), $NF}')
+fi
+# If no screen is marked main, treat the first one as main.
+if [ "${#OTHER_IDX[@]}" -gt 0 ] && ! xrandr --listmonitors 2>/dev/null | grep -q '\*'; then
+  PRIMARY_IDX=${OTHER_IDX[0]}; OTHER_IDX=("${OTHER_IDX[@]:1}"); OTHER_NAMES=("${OTHER_NAMES[@]:1}")
+fi
+
 # ---- 1. Packages ------------------------------------------------------------
 PKGS=(papirus-icon-theme plank git curl unzip python3 sassc gtk2-engines-murrine fonts-ubuntu)
 MISSING=()
@@ -117,7 +129,7 @@ cat > "$HOME/.local/bin/open-cinnamenu" <<'EOF'
 sleep 0.2
 gdbus call --session --dest org.Cinnamon --object-path /org/Cinnamon \
   --method org.Cinnamon.Eval \
-  "imports.ui.appletManager.getRunningInstancesForUuid('Cinnamenu@json')[0].on_applet_clicked()" >/dev/null
+  "let a = imports.ui.appletManager.getRunningInstancesForUuid('Cinnamenu@json'); let m = global.display.get_current_monitor(); (a.find(x => x.panel.monitorIndex == m) || a[0]).on_applet_clicked()" >/dev/null
 EOF
 chmod +x "$HOME/.local/bin/open-cinnamenu"
 
@@ -160,14 +172,37 @@ if [ ! -f "$HOME/.config/plank/dock1/.mint-navy" ]; then
   gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ dock-items "[$ITEMS]"
 fi
 
-PLANK=net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/
-gsettings set $PLANK theme 'Orchis-Dark'
-gsettings set $PLANK icon-size "$DOCK_ICON_SIZE"
-gsettings set $PLANK zoom-enabled true
-gsettings set $PLANK zoom-percent "$DOCK_ZOOM"
-gsettings set $PLANK hide-mode 'auto'
-gsettings set $PLANK position 'bottom'
-gsettings set $PLANK show-dock-item false
+dock_look() { # dock-name monitor-name ('' = main screen)
+  local P=net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/$1/
+  gsettings set $P theme 'Orchis-Dark'
+  gsettings set $P icon-size "$DOCK_ICON_SIZE"
+  gsettings set $P zoom-enabled true
+  gsettings set $P zoom-percent "$DOCK_ZOOM"
+  gsettings set $P hide-mode 'auto'
+  gsettings set $P position 'bottom'
+  gsettings set $P show-dock-item false
+  gsettings set $P monitor "$2"
+}
+dock_look dock1 ''
+DOCKS="'dock1'"
+
+# A dock on each other screen, starting with the same icons as the main dock.
+d=1
+for name in "${OTHER_NAMES[@]}"; do
+  d=$((d + 1)); D=dock$d
+  mkdir -p "$HOME/.config/plank/$D/launchers"
+  if [ ! -f "$HOME/.config/plank/$D/.mint-navy" ]; then
+    cp "$HOME/.config/plank/dock1/launchers/"*.dockitem "$HOME/.config/plank/$D/launchers/"
+    gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/$D/ dock-items \
+      "$(gsettings get net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ dock-items)"
+    touch "$HOME/.config/plank/$D/.mint-navy"
+  fi
+  dock_look "$D" "$name"
+  sed -e "s/^Exec=plank$/Exec=plank -n $D/" -e "s/^Name=Plank$/Name=Plank ($D)/" \
+    "$HOME/.config/autostart/plank.desktop" > "$HOME/.config/autostart/plank-$D.desktop"
+  DOCKS="$DOCKS, '$D'"
+done
+gsettings set net.launchpad.plank enabled-docks "[$DOCKS]"
 
 # ---- 7. Apply the look ------------------------------------------------------
 say "Applying the look"
@@ -194,10 +229,28 @@ gsettings set org.cinnamon hotcorner-layout "['expo:true:0', 'scale:false:0', 'd
 # Windows + Shift + S: drag to screenshot part of the screen (Shift + Print Screen still works too).
 gsettings set org.cinnamon.desktop.keybindings.media-keys area-screenshot "['<Shift>Print', '<Shift><Super>s']"
 
-# One bar at the top: Start | weather + clock | caffeine, tray, network, sound, battery
-gsettings set org.cinnamon panels-enabled "['1:0:top']"
-gsettings set org.cinnamon panels-height "['1:$PANEL_HEIGHT']"
-gsettings set org.cinnamon panels-autohide "['1:$PANEL_AUTOHIDE']"
+# Main bar: Start | weather + clock | caffeine, tray, network, sound, battery
+# Bars on other screens: Start | weather + clock | app tray icons
+# (Cinnamon allows only one caffeine, network, sound and battery icon.)
+PANELS="'1:$PRIMARY_IDX:top'"; HEIGHTS="'1:$PANEL_HEIGHT'"; HIDES="'1:$PANEL_AUTOHIDE'"; EXTRA=""
+n=1
+for idx in "${OTHER_IDX[@]}"; do
+  n=$((n + 1)); id=$((100 + (n - 1) * 10))
+  # Only the main bar answers the Super and Super+C keys.
+  set_applet Cinnamenu@json        $id         'menu-label=""' 'menu-icon-custom=true' \
+                                               'open-on-category=4' 'applications-view-mode=1' 'overlay-key=""'
+  set_applet calendar@cinnamon.org $((id + 2)) 'use-custom-format=true' \
+                                               "custom-format=\"$CLOCK_FORMAT\"" 'keyOpen=""'
+  PANELS="$PANELS, '$n:$idx:top'"; HEIGHTS="$HEIGHTS, '$n:$PANEL_HEIGHT'"; HIDES="$HIDES, '$n:$PANEL_AUTOHIDE'"
+  EXTRA="$EXTRA,
+  'panel$n:left:0:Cinnamenu@json:$id',
+  'panel$n:center:0:weather@mockturtl:$((id + 1))',
+  'panel$n:center:1:calendar@cinnamon.org:$((id + 2))',
+  'panel$n:right:0:xapp-status@cinnamon.org:$((id + 3))'"
+done
+gsettings set org.cinnamon panels-enabled "[$PANELS]"
+gsettings set org.cinnamon panels-height "[$HEIGHTS]"
+gsettings set org.cinnamon panels-autohide "[$HIDES]"
 gsettings set org.cinnamon enabled-applets "[
   'panel1:left:0:Cinnamenu@json:100',
   'panel1:center:0:weather@mockturtl:101',
@@ -208,18 +261,21 @@ gsettings set org.cinnamon enabled-applets "[
   'panel1:right:3:notifications@cinnamon.org:106',
   'panel1:right:4:network@cinnamon.org:107',
   'panel1:right:5:sound@cinnamon.org:108',
-  'panel1:right:6:power@cinnamon.org:109']"
+  'panel1:right:6:power@cinnamon.org:109'$EXTRA]"
 NEXT=$(gsettings get org.cinnamon next-applet-id)
-[ "$NEXT" -ge 110 ] 2>/dev/null || gsettings set org.cinnamon next-applet-id 110
+[ "$NEXT" -ge $((100 + n * 10)) ] 2>/dev/null || gsettings set org.cinnamon next-applet-id $((100 + n * 10))
 
 # Re-load the desktop theme so the new top bar colour shows right away.
 gsettings set org.cinnamon.theme name 'cinnamon'
 sleep 1
 gsettings set org.cinnamon.theme name 'Orchis-Dark'
 
-# Start the dock now (it also starts on every login).
-if [ -n "${DISPLAY:-}" ] && ! pgrep -u "$(id -u)" -x plank >/dev/null; then
-  nohup plank >/dev/null 2>&1 &
+# Start the docks now (they also start on every login).
+if [ -n "${DISPLAY:-}" ]; then
+  pgrep -u "$(id -u)" -fx '(/usr/bin/)?plank' >/dev/null || nohup plank >/dev/null 2>&1 &
+  for ((i = 2; i <= d; i++)); do
+    pgrep -u "$(id -u)" -fx "(/usr/bin/)?plank -n dock$i" >/dev/null || nohup plank -n "dock$i" >/dev/null 2>&1 &
+  done
 fi
 
 say "Done! If anything looks half-applied, log out and back in."
