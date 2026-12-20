@@ -186,17 +186,43 @@ dock_look() { # dock-name monitor-name ('' = main screen)
 dock_look dock1 ''
 DOCKS="'dock1'"
 
-# A dock on each other screen, starting with the same icons as the main dock.
+# A dock on each other screen, with the same icons as the main dock: its
+# launchers folder is a link to dock1's, so an app pinned or removed on any
+# dock is pinned or removed on all of them, and plank-screen-dock keeps their
+# order the same.
 # Each runs through plank-screen-dock, which keeps it running only while its
 # screen is plugged in: Plank moves a dock whose screen has gone (unplugged, or
 # a DisplayPort monitor asleep) onto the main screen, stacking two docks there.
 cat > "$HOME/.local/bin/plank-screen-dock" <<'EOF'
 #!/bin/sh
-# Runs one extra Plank dock (e.g. dock2) only while its screen is plugged in.
+# Runs one extra Plank dock (e.g. dock2) only while its screen is plugged in,
+# and keeps its icons the same as the main dock's.
+#
+# Plank puts a dock whose screen is missing onto the main screen, which stacks
+# two docks there, so this starts the dock when its screen appears and stops it
+# when the screen goes away.
+#
+# The docks share one launchers folder (dockN/launchers is a link to dock1's),
+# so an app pinned or removed on either one is the same file for both. The
+# order lives in each dock's own dock-items setting, so this copies a change
+# in one dock's order to the other.
 # Usage: plank-screen-dock dock2
 DOCK=${1:?usage: plank-screen-dock dockN}
-SCREEN=$(dconf read "/net/launchpad/plank/docks/$DOCK/monitor" | tr -d "'")
+BASE=/net/launchpad/plank/docks
+SCREEN=$(dconf read "$BASE/$DOCK/monitor" | tr -d "'")
 [ -n "$SCREEN" ] || exit 0
+
+# Order: whichever of the two docks changes, the other follows.
+dconf watch "$BASE/" | while IFS= read -r key; do
+  case "$key" in
+    "$BASE/dock1/dock-items") other="$BASE/$DOCK/dock-items" ;;
+    "$BASE/$DOCK/dock-items") other="$BASE/dock1/dock-items" ;;
+    *) continue ;;
+  esac
+  value=$(dconf read "$key")
+  [ -n "$value" ] && [ "$value" != "$(dconf read "$other")" ] && dconf write "$other" "$value"
+done &
+
 while :; do
   if xrandr --listmonitors 2>/dev/null | grep -qw "$SCREEN"; then
     pgrep -u "$(id -u)" -fx "(/usr/bin/)?plank -n $DOCK" >/dev/null || (plank -n "$DOCK" >/dev/null 2>&1 &)
@@ -210,9 +236,13 @@ chmod +x "$HOME/.local/bin/plank-screen-dock"
 d=1
 for name in "${OTHER_NAMES[@]}"; do
   d=$((d + 1)); D=dock$d
-  mkdir -p "$HOME/.config/plank/$D/launchers"
+  mkdir -p "$HOME/.config/plank/$D"
+  if [ ! -L "$HOME/.config/plank/$D/launchers" ]; then
+    # A folder of its own from before is kept beside it rather than deleted.
+    [ -e "$HOME/.config/plank/$D/launchers" ] && mv "$HOME/.config/plank/$D/launchers" "$HOME/.config/plank/$D/launchers.before-mint-navy-$(date +%s)"
+    ln -s ../dock1/launchers "$HOME/.config/plank/$D/launchers"
+  fi
   if [ ! -f "$HOME/.config/plank/$D/.mint-navy" ]; then
-    cp "$HOME/.config/plank/dock1/launchers/"*.dockitem "$HOME/.config/plank/$D/launchers/"
     gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/$D/ dock-items \
       "$(gsettings get net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ dock-items)"
     touch "$HOME/.config/plank/$D/.mint-navy"
