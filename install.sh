@@ -187,6 +187,26 @@ dock_look dock1 ''
 DOCKS="'dock1'"
 
 # A dock on each other screen, starting with the same icons as the main dock.
+# Each runs through plank-screen-dock, which keeps it running only while its
+# screen is plugged in: Plank moves a dock whose screen has gone (unplugged, or
+# a DisplayPort monitor asleep) onto the main screen, stacking two docks there.
+cat > "$HOME/.local/bin/plank-screen-dock" <<'EOF'
+#!/bin/sh
+# Runs one extra Plank dock (e.g. dock2) only while its screen is plugged in.
+# Usage: plank-screen-dock dock2
+DOCK=${1:?usage: plank-screen-dock dockN}
+SCREEN=$(dconf read "/net/launchpad/plank/docks/$DOCK/monitor" | tr -d "'")
+[ -n "$SCREEN" ] || exit 0
+while :; do
+  if xrandr --listmonitors 2>/dev/null | grep -qw "$SCREEN"; then
+    pgrep -u "$(id -u)" -fx "(/usr/bin/)?plank -n $DOCK" >/dev/null || (plank -n "$DOCK" >/dev/null 2>&1 &)
+  else
+    pkill -u "$(id -u)" -fx "(/usr/bin/)?plank -n $DOCK" 2>/dev/null
+  fi
+  sleep 3
+done
+EOF
+chmod +x "$HOME/.local/bin/plank-screen-dock"
 d=1
 for name in "${OTHER_NAMES[@]}"; do
   d=$((d + 1)); D=dock$d
@@ -198,7 +218,7 @@ for name in "${OTHER_NAMES[@]}"; do
     touch "$HOME/.config/plank/$D/.mint-navy"
   fi
   dock_look "$D" "$name"
-  sed -e "s/^Exec=plank$/Exec=plank -n $D/" -e "s/^Name=Plank$/Name=Plank ($D)/" \
+  sed -e "s|^Exec=plank$|Exec=$HOME/.local/bin/plank-screen-dock $D|" -e "s/^Name=Plank$/Name=Plank ($D)/" \
     "$HOME/.config/autostart/plank.desktop" > "$HOME/.config/autostart/plank-$D.desktop"
   DOCKS="$DOCKS, '$D'"
 done
@@ -274,7 +294,8 @@ gsettings set org.cinnamon.theme name 'Orchis-Dark'
 if [ -n "${DISPLAY:-}" ]; then
   pgrep -u "$(id -u)" -fx '(/usr/bin/)?plank' >/dev/null || nohup plank >/dev/null 2>&1 &
   for ((i = 2; i <= d; i++)); do
-    pgrep -u "$(id -u)" -fx "(/usr/bin/)?plank -n dock$i" >/dev/null || nohup plank -n "dock$i" >/dev/null 2>&1 &
+    pgrep -u "$(id -u)" -fx "/bin/sh $HOME/.local/bin/plank-screen-dock dock$i" >/dev/null \
+      || setsid "$HOME/.local/bin/plank-screen-dock" "dock$i" >/dev/null 2>&1 < /dev/null &
   done
 fi
 
